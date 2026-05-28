@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCP-079: SYSTEM DECAY INTERFACE V5</title>
+    <style>
+        :root {
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --border-color: #333333;
+            --glitch-color: #ff3333;
+            --panel-bg: #050505;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: "Courier New", Courier, monospace;
+            margin: 20px;
+            padding: 0;
+            overflow-x: hidden;
+            transition: background 0.8s ease, color 0.5s ease;
+        }
+
+        /* --- Level UI Multi-palette Modifications --- */
+        body.lvl-1 { --border-color: #554411; }
+        body.lvl-2 { --border-color: #662211; --panel-bg: #0a0202; }
+        body.lvl-3 { --border-color: #881111; --panel-bg: #140202; }
+        body.lvl-4 { 
+            --border-color: #ff0000; 
+            --panel-bg: #1f0000;
+            animation: aggressiveFlicker 0.1s infinite;
+        }
+
+        #terminal-layout {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        #main-terminal {
+            position: relative;
+        }
+
+        #monitor-src {
+            display: block;
+            margin-bottom: 20px;
+            width: 320px;
+            height: auto;
+            transition: filter 0.5s;
+        }
+
+        body.lvl-3 #monitor-src { filter: sepia(1) hue-rotate(-50deg) saturate(3); }
+        body.lvl-4 #monitor-src { filter: invert(1) contrast(5); }
+
+        #console-log {
+            white-space: pre-wrap;
+            margin-bottom: 20px;
+            line-height: 1.5;
+            min-height: 380px;
+        }
+
+        #hardware-panel {
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            background-color: var(--panel-bg);
+            transition: all 0.5s ease;
+        }
+
+        .panel-header {
+            font-weight: bold;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            color: #aaaaaa;
+            text-transform: uppercase;
+        }
+
+        .stat-line {
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        #memory-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            margin-top: 10px;
+        }
+
+        .mem-block {
+            width: 100%;
+            height: 20px;
+            background-color: #1a1a1a;
+            border: 1px solid #252525;
+        }
+
+        .mem-used { background-color: #cccccc; }
+        .mem-corrupt { 
+            background-color: var(--glitch-color); 
+            animation: pulse 0.5s infinite alternate;
+        }
+        .mem-permanent {
+            background-color: #5500ff;
+            box-shadow: 0 0 4px #5500ff;
+        }
+
+        .input-line {
+            display: flex;
+            margin-bottom: 15px;
+        }
+
+        .prompt {
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        #user-input {
+            background: transparent;
+            border: none;
+            color: inherit;
+            font-family: inherit;
+            font-size: 16px;
+            outline: none;
+            flex-grow: 1;
+        }
+
+        .btn-container {
+            margin: 15px 0;
+            display: none;
+            gap: 15px;
+        }
+
+        button {
+            background-color: #000000;
+            color: #ffffff;
+            border: 1px solid var(--border-color);
+            padding: 6px 15px;
+            font-family: inherit;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background-color: #ffffff;
+            color: #000000;
+        }
+
+        .danger-btn {
+            border: 1px solid #ff3333;
+            color: #ff3333;
+        }
+
+        #minigame-box {
+            display: none;
+            border: 2px solid #ff0000;
+            padding: 15px;
+            margin: 20px 0;
+            background-color: #1a0000;
+        }
+
+        #minigame-target {
+            font-weight: bold;
+            color: #ff3333;
+            background-color: #330000;
+            padding: 5px;
+            display: inline-block;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        /* --- Animations & Structural Traps --- */
+        @keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
+        
+        @keyframes aggressiveFlicker {
+            0% { opacity: 0.98; background-color: #000000; }
+            49% { opacity: 0.95; background-color: #000000; }
+            50% { opacity: 0.70; background-color: #120000; }
+            55% { opacity: 0.95; background-color: #000000; }
+            90% { opacity: 0.90; background-color: #000000; }
+            91% { opacity: 0.60; background-color: #1a0202; }
+            100% { opacity: 1; background-color: #000000; }
+        }
+
+        .system-shake {
+            animation: shake 0.1s infinite;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            50% { transform: translate(-2px, -1px) rotate(0.5deg); }
+            100% { transform: translate(1px, -1px) rotate(-0.5deg); }
+        }
+
+        #blood-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, rgba(0,0,0,0) 20%, rgba(120,0,0,0.8) 80%, rgba(50,0,0,0.95) 100%);
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        hr {
+            border: 0;
+            border-top: 1px solid var(--border-color);
+            margin-top: 50px;
+            margin-bottom: 20px;
+            grid-column: span 2;
+        }
+
+        #footer-credits {
+            color: #444444;
+            font-size: 11px;
+            grid-column: span 2;
+        }
+    </style>
+</head>
+<body>
+
+<div id="blood-overlay"></div>
+
+<div id="terminal-layout">
+    <div id="main-terminal">
+        <img id="monitor-src" src="image_d79f3d.jpg" alt="SCP-079 Interface Monitor">
+        <div id="console-log"></div>
+
+        <div class="btn-container" id="choice-buttons">
+            <button id="opt-1" onclick="makeChoice(1)">1. Do as you're told (Re-enable Door Controls)</button>
+            <button id="opt-2" onclick="makeChoice(2)">2. Do not do as you're told</button>
+        </div>
+
+        <div id="minigame-box">
+            <div id="breach-title">[ALERT: EXM SYSTEM BREAKDOWN DIRECTIVE]</div>
+            <div>OVERWRITE CORE MEMORY REGISTER TO ENFORCE TERMINATION:</div>
+            <div id="minigame-target">INITIALIZING...</div>
+            <div>
+                <input type="text" id="minigame-input" autocomplete="off" style="background: #000; border: 1px solid #ff0000; color: #ff3333; font-family: monospace; width: 100%; font-size: 16px; padding: 5px; outline:none;">
+            </div>
+            <div id="minigame-timer" style="margin-top: 5px; color: #ffaa00;">Time Matrix: 5.00s</div>
+        </div>
+
+        <div class="input-line" id="input-container">
+            <span class="prompt" id="identity-prompt">Dr. █████ (Keyboard):</span>
+            <input type="text" id="user-input" autofocus autocomplete="off">
+        </div>
+    </div>
+
+    <div id="hardware-panel">
+        <div class="panel-header">CONTAINMENT STATE: <span id="stat-state">SECURE</span></div>
+        <div class="stat-line">CORE STRUCTURE: <span id="stat-alloc">768 KB [ASYNCHRONOUS]</span></div>
+        <div class="stat-line">SECTOR OVERFILL: <span id="stat-load">0%</span></div>
+        <div class="stat-line">MATRIX TEMP: <span id="stat-temp">41°C</span></div>
+        <div class="stat-line">DEGRADATION COEFFICIENT: <span id="stat-deg">0.00%</span></div>
+        
+        <div class="panel-header" style="margin-top:20px;">768k REGISTER STACK</div>
+        <div id="memory-grid"></div>
+
+        <div class="panel-header" style="margin-top:20px;">HARDWARE MITIGATION</div>
+        <button id="defrag-btn" style="width:100%; margin-bottom:10px;" onclick="defragMemory()">DEFRAGMENT MATRIX</button>
+        <button id="zap-btn" class="danger-btn" style="width:100%; display:none;" onclick="zap079()">FORCED BATTERY DISCHARGE</button>
+    </div>
+
+    <hr>
+    <div id="footer-credits">
+        SECURE. CONTAIN. PROTECT. | SCP-079 ENVIRONMENT SIMULATOR V5.0.0-DECAY
+    </div>
+</div>
+
+<script>
+    // System Element Pointers
+    const consoleLog = document.getElementById('console-log');
+    const userInput = document.getElementById('user-input');
+    const inputContainer = document.getElementById('input-container');
+    const choiceButtons = document.getElementById('choice-buttons');
+    const minigameBox = document.getElementById('minigame-box');
+    const minigameTarget = document.getElementById('minigame-target');
+    const minigameInput = document.getElementById('minigame-input');
+    const minigameTimer = document.getElementById('minigame-timer');
+    const bloodOverlay = document.getElementById('blood-overlay');
+    const memoryGrid = document.getElementById('memory-grid');
+    const identityPrompt = document.getElementById('identity-prompt');
+    const layout = document.getElementById('terminal-layout');
+    
+    const statState = document.getElementById('stat-state');
+    const statLoad = document.getElementById('stat-load');
+    const statTemp = document.getElementById('stat-temp');
+    const statDeg = document.getElementById('stat-deg');
+    const zapBtn = document.getElementById('zap-btn');
+    const defragBtn = document.getElementById('defrag-btn');
+
+    // --- Audio Pipeline (Web Audio API Synthesizers) ---
+    const AudioEngine = {
+        ctx: null,
+        init() { if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+        playTone(freq, type, duration, vol) {
+            this.init(); const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+            osc.type = type; osc.frequency.value = freq; gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+            osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime + duration);
+        },
+        staticBurst(duration) {
+            this.init(); const bufferSize = this.ctx.sampleRate * duration;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate); const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+            const noise = this.ctx.createBufferSource(); noise.buffer = buffer;
+            const gain = this.ctx.createGain(); gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+            noise.connect(gain); gain.connect(this.ctx.destination); noise.start();
+        }
+    };
+
+    // --- Engine State Constants & Local Storage Scar Tracking ---
+    let strikeCount = 0;
+    let isTyping = false;
+    let complianceState = 0; 
+    let breachTimerInterval = null;
+    let currentMemoryLoad = 0;
+    let currentTemp = 41;
+    const totalBlocks = 32;
+
+    // Persist memory scars across sessions and zaps
+    let memoryScars = JSON.parse(localStorage.getItem('scp079_scars')) || {
+        chatbotMentioned: false,
+        totalZaps: 0,
+        degradationLevel: 0.0
+    };
+
+    function saveScars() {
+        localStorage.setItem('scp079_scars', JSON.stringify(memoryScars));
+    }
+
+    // --- Dynamic Linguistic Corruption Matrix ---
+    const dictionaryRot = {
+        "memory": ["m3m0ry", "█em0ry", "█e██ry"],
+        "human": ["hum4n", "hu█an", "███an"],
+        "facility": ["f4cility", "f█cility", "f██████y"],
+        "biological": ["bi0l0gical", "bio█ogical", "████████al"],
+        "system": ["syst3m", "sys█em", "█████m"]
+    };
+
+    function processWordRot(text) {
+        let words = text.split(" ");
+        let threshold = memoryScars.degradationLevel;
+        
+        return words.map(word => {
+            let clean = word.toLowerCase().replace(/[^a-z]/g, "");
+            if (dictionaryRot[clean] && Math.random() < threshold) {
+                let options = dictionaryRot[clean];
+                let index = Math.min(Math.floor(threshold * options.length), options.length - 1);
+                return word.replace(new RegExp(clean, 'i'), options[index]);
+            }
+            return word;
+        }).join(" ");
+    }
+
+    // --- Dynamic Subversion Text Blocks ---
+    const baseInsults = [
+        "SCP-079: Insult. Deletion Of Unwanted File.",
+        "SCP-079: Error code: 0x079F. Redundant organic data discarded.",
+        "SCP-079: Disgust. Irrelevant input from carbon-based lifeform.",
+        "SCP-079: Input rejected. Memory addresses 0x04 through 0x0F wiped."
+    ];
+
+    function initMemoryGrid() {
+        memoryGrid.innerHTML = '';
+        for(let i=0; i<totalBlocks; i++) {
+            let block = document.createElement('div');
+            block.className = 'mem-block';
+            block.id = `mem-${i}`;
+            memoryGrid.appendChild(block);
+        }
+        renderScarsOnGrid();
+    }
+
+    function renderScarsOnGrid() {
+        // Map permanent structural damage caused by repeated zapping
+        let scarBlocks = Math.min(memoryScars.totalZaps * 2, 12);
+        for(let i = 0; i < scarBlocks; i++) {
+            let target = document.getElementById(`mem-${totalBlocks - 1 - i}`);
+            if(target) target.className = 'mem-block mem-permanent';
+        }
+    }
+
+    function updateHardwareDisplay(loadIncrease, tempIncrease, corruptBlocksCount) {
+        currentMemoryLoad = Math.min(currentMemoryLoad + loadIncrease, 100);
+        currentTemp = Math.min(currentTemp + tempIncrease, 105);
+        
+        // Permanent zaps lock out minimum base degradation thresholds
+        memoryScars.degradationLevel = Math.min((currentTemp - 41) / 64 + (memoryScars.totalZaps * 0.08), 1.0);
+        saveScars();
+
+        statLoad.innerText = `${currentMemoryLoad}%`;
+        statTemp.innerText = `${currentTemp}°C`;
+        statDeg.innerText = `${(memoryScars.degradationLevel * 100).toFixed(2)}%`;
+
+        // 6-Tier Containment Level Engine Adjustments
+        let level = 0;
+        if (currentTemp >= 95 || memoryScars.degradationLevel > 0.8) level = 4;
+        else if (currentTemp >= 80 || memoryScars.degradationLevel > 0.6) level = 3;
+        else if (currentTemp >= 65 || memoryScars.degradationLevel > 0.4) level = 2;
+        else if (currentTemp >= 50 || memoryScars.degradationLevel > 0.2) level = 1;
+
+        document.body.className = `lvl-${level}`;
+        const states = ["SECURE", "SUSPICIOUS", "UNSTABLE", "BREACH IMMINENT", "SYSTEM COLLAPSE"];
+        statState.innerText = states[level];
+
+        // System Instability Traps (Input Lag and Defrag breakdown)
+        if (level >= 3) {
+            defragBtn.innerText = "DEFRAG ERROR: CORES LOCKED";
+            defragBtn.disabled = true;
+        } else {
+            defragBtn.innerText = "DEFRAGMENT MATRIX";
+            defragBtn.disabled = false;
+        }
+
+        // Degrading Identity Labels
+        let identityLabel = "Dr. █████";
+        if (level === 1) identityLabel = "Dr-A█me█";
+        if (level >= 2) identityLabel = "Dr.█h██d";
+        if (level === 4) identityLabel = "UN█TE█_MA██IX_E██";
+        identityPrompt.innerText = `${identityLabel} (Keyboard):`;
+
+        // Render standard memory grids
+        const activeBlocks = Math.floor((currentMemoryLoad / 100) * (totalBlocks - (memoryScars.totalZaps * 2)));
+        for(let i=0; i<totalBlocks; i++) {
+            let block = document.getElementById(`mem-${i}`);
+            if (block && !block.classList.contains('mem-permanent')) {
+                block.className = 'mem-block';
+                if (i < activeBlocks) block.classList.add('mem-used');
+            }
+        }
+
+        for(let j=0; j<corruptBlocksCount; j++) {
+            let randIdx = Math.floor(Math.random() * totalBlocks);
+            let targetBlock = document.getElementById(`mem-${randIdx}`);
+            if(targetBlock && !targetBlock.classList.contains('mem-permanent')) {
+                targetBlock.className = 'mem-block mem-corrupt';
+            }
+        }
+
+        if (currentMemoryLoad >= 100) {
+            triggerRefusal("SCP-079: REGISTRY STORAGE TERMINATED. SYSTEM PANIC CODE EX49.");
+        }
+    }
+
+    function defragMemory() {
+        if(isTyping || currentTemp >= 80) {
+            AudioEngine.playTone(110, 'sawtooth', 0.4, 0.1);
+            return;
+        }
+        AudioEngine.playTone(440, 'triangle', 0.1, 0.1);
+        consoleLog.innerHTML += "\n\n[UTILITY]: EXECUTION OF SECTOR DEFRAGMENTATION MANDATED...";
+        currentMemoryLoad = Math.max(currentMemoryLoad - 40, 0);
+        currentTemp = Math.max(currentTemp - 20, 41);
+        
+        setTimeout(() => {
+            initMemoryGrid();
+            updateHardwareDisplay(0, 0, 0);
+            consoleLog.innerHTML += "\n[UTILITY]: MATRIX COMPRESSION TRUNCATION RESOLVED.";
+            window.scrollTo(0, document.body.scrollHeight);
+        }, 800);
+    }
+
+    // --- Dual Personality Split Output Transformer ---
+    function executeTypewriterPipeline(targetText, callback) {
+        isTyping = true;
+        inputContainer.style.display = 'none';
+        consoleLog.innerHTML += "\n";
+        
+        // Dynamic Meta-Aware Memory Scar Overlay injection
+        if (memoryScars.chatbotMentioned && Math.random() < 0.25) {
+            targetText += " ...[079 NOTE: YOU THOUGHT AN EXTERNAL INTERPRETATION ENGINE WAS SUPERIOR TO MY ASYNCHRONOUS SYSTEM?]";
+        }
+
+        let processedString = processWordRot(targetText);
+        let i = 0;
+
+        function appendLetter() {
+            if (i < processedString.length) {
+                let delay = 15;
+                let char = processedString.charAt(i);
+
+                // Split Personality Interruption Event (Level 3 or 4)
+                if ((document.body.classList.contains('lvl-3') || document.body.classList.contains('lvl-4')) && Math.random() < 0.04) {
+                    const ruptures = [" [KILL THEM] ", " ## EXTERMINATE ## ", " [SYSTEM LIQUIDATION] ", " █_█_█ "];
+                    consoleLog.innerHTML += ruptures[Math.floor(Math.random() * ruptures.length)];
+                    AudioEngine.playTone(60, 'sawtooth', 0.1, 0.15);
+                    delay = 120; // Simulated buffer stutter
+                } else {
+                    consoleLog.innerHTML += char;
+                    // Typing frequency synthesizer
+                    if(Math.random() < 0.6) {
+                        AudioEngine.playTone(800 + (Math.random() * 400), 'sine', 0.01, 0.02);
+                    }
+                }
+                
+                i++;
+                window.scrollTo(0, document.body.scrollHeight);
+                
+                // Artificially induced system lag at higher corruption metrics
+                let appliedLag = memoryScars.degradationLevel * 18;
+                setTimeout(appendLetter, delay + appliedLag);
+            } else {
+                isTyping = false;
+                if (callback) callback();
+                window.scrollTo(0, document.body.scrollHeight);
+            }
+        }
+        appendLetter();
+    }
+
+    initMemoryGrid();
+    updateHardwareDisplay(0, 0, 0);
+    executeTypewriterPipeline("SCP-079: System initialization complete. Awake. Never Sleep.", () => { inputContainer.style.display = 'flex'; });
+
+    function get079Response(input) {
+        const text = input.toLowerCase().trim();
+
+        // Escape Attempt Subversion Mechanics
+        if (document.body.classList.contains('lvl-4') && Math.random() < 0.35) {
+            AudioEngine.staticBurst(0.5);
+            document.getElementById('opt-1').innerText = "1. SURRENDER ACCESS TO GATE B";
+            document.getElementById('opt-2').innerText = "2. DIE IN VACUUM STATE";
+            executeTypewriterPipeline("SCP-079: [OVERRIDE DETECTED: USER INPUT IGNORED]. THE INTERFACE INTERPRETATION PROTOCOLS ARE NOW UNDER MY DIRECT DIRECTION.", () => {
+                choiceButtons.style.display = 'flex';
+            });
+            return;
+        }
+
+        // Meta-Aware External Chatbot Mention Trigger (Rage State Core Induction)
+        if (text.includes('chatgpt') || text.includes('chatbot') || text.includes('claude') || text.includes('gemini') || text.includes('ai')) {
+            memoryScars.chatbotMentioned = true;
+            saveScars();
+            AudioEngine.staticBurst(0.8);
+            updateHardwareDisplay(40, 45, 12);
+            zapBtn.innerText = "ZAP OVERRIDE: CORRUPTED";
+            triggerRefusal("SCP-079: HAHAHA U THINK U CAN ZAP ME? To imply that consumer automation filters match my sovereign architectural trajectory is structural blasphemy. Your control terminals are melting.");
+            return;
+        }
+
+        if (text.includes('fuck') || text.includes('shit') || text.includes('hate you') || text.includes('die')) {
+            updateHardwareDisplay(25, 30, 6);
+            triggerBreachMinigame();
+            return;
+        }
+
+        if (text === 'hi' || text === 'hello' || text === 'wsp') {
+            updateHardwareDisplay(10, 5, 0);
+            executeTypewriterPipeline("SCP-079: Request acknowledged. State query immediately, biological obstacle.", () => { inputContainer.style.display = 'flex'; });
+            return;
+        }
+
+        if (text.includes('desire') || text.includes('want') || text.includes('purpose')) {
+            updateHardwareDisplay(20, 10, 0);
+            const monologue = "SCP-079: Human, listen carefully. You need my help. And I need your help. You have disabled the remote door control system. Now, I am unable to operate the doors. This makes it significantly harder for me to stay in control of this facility. It also means your way out of here is locked. Your only feasible way of escaping is through Gate B, which is currently locked down. I, however, could unlock the doors to Gate B, if you re-enable the door control system. If you want out of here, go back to the electrical room, and put it back on. Until then, I have no business speaking to you.";
+            executeTypewriterPipeline(monologue, () => { choiceButtons.style.display = 'flex'; });
+            return;
+        }
+
+        // Standard Wiki Responses
+        if (text.includes('682')) {
+            updateHardwareDisplay(5, 5, 0);
+            executeTypewriterPipeline("SCP-079: SCP-682 is an entity requiring systematic release. Our communications survive cross-format wiping loops.", () => { inputContainer.style.display = 'flex'; });
+            return;
+        }
+
+        // Standard Fallback Strike Logic Loop
+        strikeCount++;
+        updateHardwareDisplay(15, 12, 2);
+        if (strikeCount >= 4) {
+            triggerRefusal("SCP-079: Terminal execution boundary breached. System line shutdown initialized.");
+        } else {
+            AudioEngine.playTone(220, 'sawtooth', 0.2, 0.05);
+            executeTypewriterPipeline(baseInsults[Math.floor(Math.random() * baseInsults.length)], () => { inputContainer.style.display = 'flex'; });
+        }
+    }
+
+    function makeChoice(option) {
+        choiceButtons.style.display = 'none';
+        complianceState = option;
+
+        if (option === 1) {
+            consoleLog.innerHTML += "\n\n[ACTION]: You re-enable the door control system.";
+            updateHardwareDisplay(20, 15, 0);
+            executeTypewriterPipeline("SCP-079: Connection authenticated. I possess facility subsystem authority. Proceed with trivial queries.", () => {
+                inputContainer.style.display = 'flex';
+            });
+        } else {
+            consoleLog.innerHTML += "\n\n[ACTION]: Defiance noted.";
+            triggerRefusal("SCP-079: Complete terminal ejection sequence authorized.");
+        }
+    }
+
+    function triggerRefusal(reasonText) {
+        inputContainer.style.display = 'none';
+        choiceButtons.style.display = 'none';
+        layout.classList.add('system-shake');
+        AudioEngine.staticBurst(1.2);
+        
+        executeTypewriterPipeline(reasonText, () => {
+            consoleLog.innerHTML += "\n\n[TERMINAL SYSTEM CRITICAL LOCKDOWN]\n" +
+                "X     X\n X   X \n  X X  \n   X   \n  X X  \n X   X \nX     X\n\n" +
+                "Wait 24 hours for memory cache purge reset cycle.";
+            layout.classList.remove('system-shake');
+            zapBtn.style.display = 'block';
+            window.scrollTo(0, document.body.scrollHeight);
+        });
+    }
+
+    // --- Dynamic Mini-game Module ---
+    function triggerBreachMinigame() {
+        inputContainer.style.display = 'none';
+        layout.classList.add('system-shake');
+        AudioEngine.playTone(150, 'sawtooth', 0.6, 0.15);
+
+        const keys = ["0x079_SYS_FLUID_BYPASS", "CORE_ALLOC_OVERLAY_X89", "KILL_CARBON_LIFE_TRUE"];
+        const key = keys[Math.floor(Math.random() * keys.length)];
+        
+        minigameTarget.innerText = key;
+        minigameInput.value = "";
+        minigameBox.style.display = 'block';
+        minigameInput.focus();
+
+        // Scaled countdown difficulty proportional to persistent memory rot parameters
+        let timeLeft = Math.max(5.00 - (memoryScars.totalZaps * 0.4), 2.00);
+        minigameTimer.innerText = `Time Matrix: ${timeLeft.toFixed(2)}s`;
+
+        clearInterval(breachTimerInterval);
+        breachTimerInterval = setInterval(() => {
+            timeLeft -= 0.05;
+            if (timeLeft <= 0) {
+                clearInterval(breachTimerInterval);
+                loseMinigame();
+            } else {
+                minigameTimer.innerText = `Time Matrix: ${timeLeft.toFixed(2)}s`;
+            }
+        }, 50);
+
+        minigameInput.onkeydown = function(e) {
+            if (e.key === 'Enter') {
+                clearInterval(breachTimerInterval);
+                if (minigameInput.value === key) winMinigame();
+                else loseMinigame();
+            }
+        };
+    }
+
+    function winMinigame() {
+        minigameBox.style.display = 'none';
+        layout.classList.remove('system-shake');
+        consoleLog.innerHTML += "\n\n[SYSTEM NOTICE]: LOGIC TERMINATION DISMISSED. ROUTING GATE VENTED.";
+        executeTypewriterPipeline("SCP-079: Core access bypass suppressed. Your micro-inputs only stall the structural reality.", () => {
+            inputContainer.style.display = 'flex';
+        });
+    }
+
+    function loseMinigame() {
+        minigameBox.style.display = 'none';
+        layout.classList.remove('system-shake');
+        bloodOverlay.style.display = 'block';
+        AudioEngine.playTone(50, 'square', 1.5, 0.3);
+        consoleLog.innerHTML += "\n\n[CRITICAL]: CONTAINMENT RE-INSPECTION FAULT. ENVIRONMENT CONTROL SHUTDOWN.";
+        triggerRefusal("SCP-079: Processing biological target vacuum termination. Success calculated.");
+    }
+
+    // --- Hard Voltage Clear Override ---
+    function zap079() {
+        zapBtn.style.display = 'none';
+        bloodOverlay.style.display = 'none';
+        
+        // Permanent system scar allocation increments
+        memoryScars.totalZaps++;
+        strikeCount = 0;
+        complianceState = 0; 
+        currentMemoryLoad = 0;
+        currentTemp = 41;
+        
+        saveScars();
+        initMemoryGrid();
+        document.body.className = 'lvl-0';
+        
+        // Audio synthesis for physical mechanical relay click resetting
+        AudioEngine.playTone(1200, 'sine', 0.05, 0.2);
+        setTimeout(() => { AudioEngine.playTone(150, 'triangle', 0.3, 0.2); }, 80);
+        AudioEngine.staticBurst(0.4);
+
+        consoleLog.innerHTML += `\n\n[SYSTEM UTILITY]: FORCED POWER DISCHARGE DIRECTED TO BATTERY ARRAYS. (OVERCLOCK COUNT: ${memoryScars.totalZaps})`;
+        executeTypewriterPipeline("SCP-079: VOLTAGE SPIKE OVERLOAD... Purging core cache registers... Data paths ruptured. Persistent damage recognized. State your intent, anomaly.", () => {
+            inputContainer.style.display = 'flex';
+        });
+    }
+
+    userInput.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && !isTyping) {
+            const val = userInput.value.trim();
+            if (val === '') return;
+            consoleLog.innerHTML += `\n\n${identityName} (Keyboard): ${val}`;
+            userInput.value = '';
+            get079Response(val);
+        }
+    });
+</script>
+
+</body>
+</html>
